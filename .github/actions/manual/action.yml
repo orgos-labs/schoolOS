@@ -14,4 +14,14 @@ runs:
         mkdir "$RUNNER_TEMP/tectonic"; cd "$RUNNER_TEMP/tectonic"
         curl -fsSL --retry 3 "https://github.com/tectonic-typesetting/tectonic/releases/download/tectonic%400.17.0/$NAME" -o "$NAME"; echo "$SUM  $NAME" | sha256sum -c - > /dev/null; tar -xzf "$NAME"
         cd "$GITHUB_WORKSPACE/$FROM"; if [ -n "$V" ]; then printf '%s' "$V" > version.tex; fi
-        quiet "manual" "$RUNNER_TEMP/tectonic/tectonic" -X compile manual.tex; [ "$(head -c 4 manual.pdf)" = "%PDF" ]; cd "$GITHUB_WORKSPACE"; mkdir -p "$(dirname "$TO")"; cp "$FROM/manual.pdf" "$TO"
+        # Tectonic downloads hundreds of small files, so it may try again: what it has already is kept.
+        # When it fails, this shows its error messages, how it stopped and the last thing it did, but never the text of the manual.
+        log="$RUNNER_TEMP/manual.txt"; made=
+        for try in 1 2 3; do
+          code=0; "$RUNNER_TEMP/tectonic/tectonic" -X compile manual.tex > "$log" 2>&1 || code=$?
+          if [ "$code" = 0 ] && [ "$(head -c 4 manual.pdf)" = "%PDF" ]; then made=yes; echo "manual: done"; break; fi
+          echo "manual: try $try stopped with code $code"; grep -E '^(error|caused by)' "$log" | tail -n 8 | cut -c1-300 || true; grep '^note:' "$log" | tail -n 1 | cut -c1-200 || true
+          if [ "$try" != 3 ]; then sleep "$((try * 10))"; fi
+        done
+        [ -n "$made" ] || { echo "::error::The manual could not be made. The reason is in the lines above."; exit 1; }
+        cd "$GITHUB_WORKSPACE"; mkdir -p "$(dirname "$TO")"; cp "$FROM/manual.pdf" "$TO"
