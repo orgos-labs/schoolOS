@@ -1,0 +1,129 @@
+# Builds a version of SchoolOS from the private repositories schoolOS-core and schoolOS-docs, and makes a draft release here.
+# Started by "pnpm release" in schoolOS-core. The draft is not signed. The product owner signs it on their own computer and then publishes it.
+# This page and its logs are public: nothing here may print code, and nothing with code in it may go into a cache or an artifact.
+name: Release
+run-name: SchoolOS ${{ inputs.version }}
+on: { workflow_dispatch: { inputs: { version: { description: "Version, such as 1.2.0", required: true, type: string } } } }
+permissions: { contents: read }
+concurrency: { group: release, cancel-in-progress: false }
+defaults: { run: { shell: bash } }
+env: { V: "${{ inputs.version }}", IMAGES: ghcr.io/orgos-labs/schoolos }
+jobs:
+  test:
+    name: Test (${{ matrix.part }})
+    # Only the owner, and only after an approval: the environment "build" holds the key and asks first.
+    if: github.actor == 'orgos-admin' && github.ref == 'refs/heads/main'
+    environment: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy: { fail-fast: false, matrix: { part: [unit, postgres-15, postgres-18, chromium, webkit, install] } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/get
+        with: { key: "${{ secrets.READ_CODE }}", repo: schoolOS-core, ref: "v${{ inputs.version }}", to: code }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - name: Libraries
+        if: matrix.part != 'install'
+        run: |
+          quiet pnpm npm install -g pnpm@10.33.0
+          cd code; quiet libraries pnpm install --frozen-lockfile; quiet fonts pnpm --filter @schoolos/school prepare-fonts
+      - name: Types and small tests
+        if: matrix.part == 'unit'
+        run: |
+          cd code; for a in school release-center; do quiet "types of $a" pnpm --filter "@schoolos/$a" exec next typegen; done
+          quiet types pnpm typecheck; quiet "unit tests" pnpm test:unit
+      - name: Database tests
+        if: startsWith(matrix.part, 'postgres')
+        env: { PART: "${{ matrix.part }}", TEST_DATABASE_URL: "postgres://postgres:postgres@localhost:5432/postgres", TEST_VALKEY_URL: "redis://localhost:6379", REQUIRE_ALL_TESTS: "true" }
+        run: |
+          quiet database docker run -d --name pg -e POSTGRES_PASSWORD=postgres -p 5432:5432 "postgres:${PART#postgres-}"; quiet valkey docker run -d -p 6379:6379 valkey/valkey:8-alpine
+          for _ in $(seq 60); do if docker exec pg pg_isready -h 127.0.0.1 -U postgres > /dev/null; then break; fi; sleep 1; done
+          quiet "PostgreSQL's package list" sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y; quiet pg_dump sudo apt-get install -y postgresql-client-18
+          export PATH="/usr/lib/postgresql/18/bin:$PATH"; cd code; quiet "database tests" pnpm test:integration
+      - name: Browser tests
+        if: matrix.part == 'chromium' || matrix.part == 'webkit'
+        env: { PART: "${{ matrix.part }}" }
+        run: |
+          cd code; quiet browser pnpm exec playwright install --with-deps "$PART"; quiet build pnpm build
+          extra=(); if [ "$PART" = chromium ]; then extra=(--project=setup); fi
+          quiet "browser tests" pnpm exec playwright test "${extra[@]}" "--project=$PART*"
+      # Starts the real containers with three web copies, exactly as a school would run them.
+      - name: Install it like a school
+        if: matrix.part == 'install'
+        run: |
+          cd code; for t in app updater; do quiet "image $t" docker build --target "$t" --build-arg VERSION=0.0.1 -t "schoolos-$t:test" .; done
+          quiet "install, change the address, back up and restore" sudo sh tests/docker/smoke.sh
+
+  build:
+    if: github.actor == 'orgos-admin' && github.ref == 'refs/heads/main'
+    environment: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions: { contents: read, packages: write }
+    outputs: { app: "${{ steps.images.outputs.app }}", updater: "${{ steps.images.outputs.updater }}", center: "${{ steps.images.outputs.center }}" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/get
+        with: { key: "${{ secrets.READ_CODE }}", repo: schoolOS-core, ref: "v${{ inputs.version }}", to: code }
+      - uses: ./.github/actions/get
+        with: { key: "${{ secrets.READ_CODE }}", repo: schoolOS-docs, to: docs }
+      - name: Check the version
+        run: |
+          [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-z]+\.[0-9]+)?$ ]] || { echo "::error::The version is not written as expected"; exit 1; }
+          [ "$(node -p 'require("./code/package.json").version')" = "$V" ] || { echo "::error::package.json does not say $V"; exit 1; }
+      - uses: ./.github/actions/manual
+        with: { from: docs, version: "${{ inputs.version }}", to: code/apps/school/public/manual.pdf }
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Images
+        id: images
+        env: { TOKEN: "${{ github.token }}" }
+        # They get no name yet, only a digest. The last job names them, once every test has passed.
+        # "mode=min" keeps the build file out of what is published with an image.
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin > /dev/null
+          image() {
+            quiet "image $1" docker buildx build code --target "$2" --platform linux/amd64,linux/arm64 --build-arg "VERSION=$V" --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" --provenance=mode=min --sbom=true \
+              --output "type=image,name=$IMAGES/$1,push-by-digest=true,name-canonical=true,push=true" --metadata-file "$RUNNER_TEMP/$1.json"
+            echo "$3=$(jq -er '."containerimage.digest"' "$RUNNER_TEMP/$1.json")" >> "$GITHUB_OUTPUT"
+          }
+          image app app app; image updater updater updater; image release-center release-center center
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - name: Files
+        env:
+          VERSION: ${{ inputs.version }}
+          APP_IMAGE: ghcr.io/orgos-labs/schoolos/app@${{ steps.images.outputs.app }}
+          UPDATER_IMAGE: ghcr.io/orgos-labs/schoolos/updater@${{ steps.images.outputs.updater }}
+          DOWNLOAD_URL: ${{ github.server_url }}/${{ github.repository }}/releases/download/v${{ inputs.version }}
+        run: |
+          quiet pnpm npm install -g pnpm@10.33.0
+          cd code; quiet libraries pnpm install --frozen-lockfile; quiet files node scripts/build-release.ts; cp apps/school/public/manual.pdf dist/release/
+      # Exactly what schools will download, and nothing else.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: release, path: "code/dist/release/*", if-no-files-found: error, retention-days: 3 }
+
+  draft:
+    needs: [test, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions: { contents: write, packages: write, id-token: write, attestations: write }
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: release, path: release }
+      - name: Name the images
+        env: { TOKEN: "${{ github.token }}", APP: "${{ needs.build.outputs.app }}", UPDATER: "${{ needs.build.outputs.updater }}", CENTER: "${{ needs.build.outputs.center }}" }
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin > /dev/null
+          for x in "app $APP" "updater $UPDATER" "release-center $CENTER"; do read -r n d <<< "$x"; docker buildx imagetools create -t "$IMAGES/$n:$V" "$IMAGES/$n@$d" > /dev/null 2>&1; echo "$n:$V"; done
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with: { subject-name: "ghcr.io/orgos-labs/schoolos/app", subject-digest: "${{ needs.build.outputs.app }}", push-to-registry: true }
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with: { subject-name: "ghcr.io/orgos-labs/schoolos/updater", subject-digest: "${{ needs.build.outputs.updater }}", push-to-registry: true }
+      - name: Make the draft
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          jq -r '[.changelog.th, .changelog.en] | map(.summary + "\n\n" + ([(.breaking, .security, .features, .fixes)[] | "- " + .] | join("\n"))) | join("\n\n---\n\n")' release/manifest.unsigned.json > notes.md
+          extra=(); if [[ "$V" == *-* ]]; then extra=(--prerelease); fi
+          gh release create "v$V" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "SchoolOS $V" --notes-file notes.md "${extra[@]}" release/*

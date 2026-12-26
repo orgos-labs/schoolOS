@@ -1,0 +1,25 @@
+# Fetches a private repository. The log of this page is public, so nothing here may print code:
+# every command runs through "quiet", which says only whether it worked.
+name: Get private code
+description: Fetches one of the private repositories
+inputs:
+  key: { description: "May read the private repositories", required: true }
+  repo: { description: "schoolOS-core or schoolOS-docs", required: true }
+  ref: { description: "A branch or a tag", default: main }
+  to: { description: "Folder", required: true }
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env: { READ_KEY: "${{ inputs.key }}", REPO: "${{ inputs.repo }}", REF: "${{ inputs.ref }}", TO: "${{ inputs.to }}", GIT_TERMINAL_PROMPT: "0" }
+      run: |
+        [ -n "$READ_KEY" ] || { echo "::error::The secret READ_CODE is missing in the environment build"; exit 1; }
+        mkdir -p "$RUNNER_TEMP/bin"
+        cat > "$RUNNER_TEMP/bin/quiet" <<'Q'
+        #!/usr/bin/env bash
+        # quiet <what> <command...>
+        what=$1; shift; if "$@" >> "$RUNNER_TEMP/log.txt" 2>&1; then echo "$what: done"; else echo "::error::$what: failed. Start Tests in schoolOS-core to see why."; exit 1; fi
+        Q
+        printf '#!/bin/sh\ncase "$1" in Username*) echo x-access-token ;; *) echo "$READ_KEY" ;; esac\n' > "$RUNNER_TEMP/bin/ask"
+        chmod 755 "$RUNNER_TEMP/bin/quiet" "$RUNNER_TEMP/bin/ask"; echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+        GIT_ASKPASS="$RUNNER_TEMP/bin/ask" "$RUNNER_TEMP/bin/quiet" "$REPO $REF" git clone -q --branch "$REF" "https://github.com/orgos-labs/$REPO" "$TO"

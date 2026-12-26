@@ -1,0 +1,23 @@
+# Makes the manual from the private repository schoolOS-docs and puts the PDF among the downloads here.
+name: Manual
+on: { workflow_dispatch: {} }
+permissions: { contents: write }
+concurrency: { group: manual, cancel-in-progress: false }
+jobs:
+  manual:
+    if: github.actor == 'orgos-admin' && github.ref == 'refs/heads/main'
+    environment: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/get
+        with: { key: "${{ secrets.READ_CODE }}", repo: schoolOS-docs, to: docs }
+      - uses: ./.github/actions/manual
+        with: { from: docs, to: manual.pdf }
+      - name: Publish
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          # A pre-release, so it never becomes "the latest release", which is where the installer looks.
+          gh release view manual > /dev/null 2>&1 || gh release create manual --target main --prerelease --title "คู่มือ / Manual" --notes "คู่มือใช้งานพร้อมภาพทีละขั้น / The step-by-step manual, in Thai"
+          gh release upload manual manual.pdf --clobber

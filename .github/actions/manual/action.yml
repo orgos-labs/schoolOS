@@ -1,0 +1,17 @@
+# Makes the PDF of the manual from its LaTeX, with Tectonic.
+name: Make the manual
+description: Makes manual.pdf
+inputs:
+  from: { description: "Folder with the LaTeX", required: true }
+  version: { description: "Version on the cover. Empty keeps the one that is there", default: "" }
+  to: { description: "Where the PDF goes", required: true }
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env: { FROM: "${{ inputs.from }}", V: "${{ inputs.version }}", TO: "${{ inputs.to }}", NAME: tectonic-0.17.0-x86_64-unknown-linux-musl.tar.gz, SUM: 8533d07f9ccbd7a65824b9e0459041bca34af1eb33daba48f59215593753a3b7 }
+      run: |
+        mkdir "$RUNNER_TEMP/tectonic"; cd "$RUNNER_TEMP/tectonic"
+        curl -fsSL --retry 3 "https://github.com/tectonic-typesetting/tectonic/releases/download/tectonic%400.17.0/$NAME" -o "$NAME"; echo "$SUM  $NAME" | sha256sum -c - > /dev/null; tar -xzf "$NAME"
+        cd "$GITHUB_WORKSPACE/$FROM"; if [ -n "$V" ]; then printf '%s' "$V" > version.tex; fi
+        quiet "manual" "$RUNNER_TEMP/tectonic/tectonic" -X compile manual.tex; [ "$(head -c 4 manual.pdf)" = "%PDF" ]; cd "$GITHUB_WORKSPACE"; mkdir -p "$(dirname "$TO")"; cp "$FROM/manual.pdf" "$TO"
