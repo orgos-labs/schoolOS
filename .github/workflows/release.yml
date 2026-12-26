@@ -53,7 +53,7 @@ jobs:
         if: matrix.part == 'install'
         run: |
           cd code; for t in app updater; do quiet "image $t" docker build --target "$t" --build-arg VERSION=0.0.1 -t "schoolos-$t:test" .; done
-          quiet "install, change the address, back up and restore" sudo sh tests/docker/smoke.sh
+          quiet "install, change the address, back up and restore" sh tests/docker/run.sh
 
   build:
     if: github.actor == 'orgos-admin' && github.ref == 'refs/heads/main'
