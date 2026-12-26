@@ -1,8 +1,8 @@
-# Builds a version of SchoolOS from the private repositories schoolOS-core and schoolOS-docs, and makes a draft release here.
+# Builds a version of School Orbit from the private repositories schoolOS-core and schoolOS-docs, and makes a draft release here.
 # Started by "pnpm release" in schoolOS-core. The draft is not signed. The product owner signs it on their own computer and then publishes it.
 # This page and its logs are public: nothing here may print code, and nothing with code in it may go into a cache or an artifact.
 name: Release
-run-name: SchoolOS ${{ inputs.version }}
+run-name: School Orbit ${{ inputs.version }}
 on: { workflow_dispatch: { inputs: { version: { description: "Version, such as 1.2.0", required: true, type: string } } } }
 permissions: { contents: read }
 concurrency: { group: release, cancel-in-progress: false }
@@ -126,4 +126,4 @@ jobs:
         run: |
           jq -r '[.changelog.th, .changelog.en] | map(.summary + "\n\n" + ([(.breaking, .security, .features, .fixes)[] | "- " + .] | join("\n"))) | join("\n\n---\n\n")' release/manifest.unsigned.json > notes.md
           extra=(); if [[ "$V" == *-* ]]; then extra=(--prerelease); fi
-          gh release create "v$V" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "SchoolOS $V" --notes-file notes.md "${extra[@]}" release/*
+          gh release create "v$V" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "School Orbit $V" --notes-file notes.md "${extra[@]}" release/*
