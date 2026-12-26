@@ -1,38 +1,43 @@
-# SchoolOS
+<h1 align="center">
+  <img src="art/banner.png" alt="SchoolOS: a free school management system / ระบบบริหารโรงเรียนใช้ฟรี" width="100%">
+</h1>
 
-ระบบบริหารโรงเรียนที่แต่ละโรงเรียนติดตั้งและดูแลเองบนเซิร์ฟเวอร์ของตัวเอง ใช้งานได้ฟรี
+<p align="center">
+  <a href="https://orbit.mawin.dev/school/"><b>เว็บไซต์และภาพหน้าจอ / Website and pictures</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/orgos-labs/schoolOS/releases/download/manual/manual.pdf">คู่มือ / Manual (PDF)</a>
+  &nbsp;·&nbsp;
+  <a href="#install">ติดตั้ง / Install</a>
+  &nbsp;·&nbsp;
+  <a href="#help">แจ้งปัญหา / Help</a>
+</p>
 
-A school management system that each school installs and runs on its own server. Free for schools. In Thai and English.
+<p align="center">
+  <img src="https://img.shields.io/badge/runs%20on-your%20own%20server-204F5E?style=flat-square&labelColor=14172B" alt="runs on: your own server">
+  <img src="https://img.shields.io/badge/in-Thai%20and%20English-204F5E?style=flat-square&labelColor=14172B" alt="in: Thai and English">
+  <img src="https://img.shields.io/badge/price-free%20for%20schools-204F5E?style=flat-square&labelColor=14172B" alt="price: free for schools">
+</p>
 
-[เว็บไซต์ / Website](https://orbit.mawin.dev/school/) · [คู่มือพร้อมภาพ / Manual (PDF)](https://github.com/orgos-labs/schoolOS/releases/download/manual/manual.pdf) · [แจ้งปัญหา / Report a problem](https://github.com/orgos-labs/schoolOS/issues)
+<p align="center">
+  ระบบบริหารโรงเรียนที่แต่ละโรงเรียนติดตั้งและดูแลเองบนเซิร์ฟเวอร์ของตัวเอง<br>
+  A school management system that each school installs and runs on its own server.
+</p>
 
-<img src="screenshots/front.webp" alt="หน้าแรกของเว็บไซต์โรงเรียน / The school's front page">
+<a name="what-it-does"></a>
+## ทำอะไรได้ / What it does
 
 | | |
 |---|---|
-| <img src="screenshots/attendance.webp" alt="เช็กชื่อบนโทรศัพท์ / Attendance on a phone"> | <img src="screenshots/child.webp" alt="หน้าที่ผู้ปกครองเห็น / What a parent sees"> |
-| **เช็กชื่อ** ทั้งวัน รายคาบ และเข้าแถว<br>**Attendance** by day, lesson and assembly | **ผู้ปกครอง** เห็นการมาเรียนและส่งใบลา<br>**Parents** see attendance and send leave requests |
-| <img src="screenshots/clubs.webp" alt="นักเรียนเลือกชุมนุม / Students choose a club"> | <img src="screenshots/fees.webp" alt="ชำระเงินด้วย QR / Paying with a QR code"> |
-| **ชุมนุมและวิชาเลือก** ใครมาก่อนได้ก่อน<br>**Clubs and electives**, first come, first served | **ค่าเทอม** ด้วย QR พร้อมเพย์<br>**Fees** with a PromptPay QR code |
+| **งานสอน**<br>Teaching | เช็กชื่อ ตารางสอน คะแนนที่ส่งเข้า SGS ชุมนุมและวิชาเลือก<br>Attendance, timetables, scores that go into SGS, clubs and electives |
+| **ผู้ปกครองและการดูแล**<br>Families and care | ดูการมาเรียน ส่งใบลา คะแนนความประพฤติ เยี่ยมบ้าน และการให้คำปรึกษา<br>Attendance and leave for parents, conduct points, home visits and counselling |
+| **งานสารบรรณและบุคลากร**<br>Office and staff | บันทึกข้อความพร้อมลายเซ็น หนังสือรับส่ง หนังสือเวียน ใบลา งบประมาณ และสลิปเงินเดือน<br>Signed memos, letters, circulars, staff leave, budget and pay slips |
+| **รับสมัครและการเงิน**<br>Admissions and fees | ใบสมัครออนไลน์ สอบ Pre-Test ประกาศผล และค่าเทอมด้วย QR พร้อมเพย์<br>Online applications, pre-tests, results, and fees with a PromptPay QR code |
+| **เว็บไซต์โรงเรียน**<br>School website | ข่าว เอกสาร ทำเนียบบุคลากร และหน้าที่จัดวางเองได้<br>News, documents, a staff directory and pages you arrange yourself |
+| **ดูแลระบบ**<br>Running it | ติดตั้งคำสั่งเดียว สำรองข้อมูลทุกคืน และอัปเดตเมื่อผู้ดูแลอนุมัติ<br>One command to install, a backup every night, and updates only when you approve |
 
-<img src="screenshots/scores.webp" alt="ตารางกรอกคะแนน / The score sheet">
+[ดูทุกความสามารถพร้อมภาพ / See every feature, with pictures](https://orbit.mawin.dev/school/)
 
-**คะแนน** วางจาก Excel แล้วส่งเข้า SGS โดยไม่ต้องพิมพ์ซ้ำ / **Scores** pasted from Excel, then sent to SGS with no retyping
-
-<img src="screenshots/memo.webp" alt="บันทึกข้อความพร้อมลายเซ็น / A signed memo">
-
-**งานสารบรรณ** บันทึกข้อความ หนังสือรับและส่ง คำสั่ง และหนังสือเวียน / **Office papers**: memos, letters, orders and circulars
-
-<img src="screenshots/admissions.webp" alt="การรับสมัครนักเรียน / Admissions">
-
-**รับสมัครนักเรียน** ตั้งแต่ใบสมัครถึงประกาศผล / **Admissions**, from the form to the results
-
-<img src="screenshots/updates.webp" alt="หน้าตั้งค่าโรงเรียน / School settings">
-
-**ผู้ดูแล** ตั้งค่าทุกอย่างในหน้าเดียว และอนุมัติการอัปเดตเอง / **Administrators** set everything in one place and approve each update
-
-ชื่อโรงเรียนและบุคคลในภาพเป็นข้อมูลสมมติ / The school and the people in the pictures are made up.
-
+<a name="install"></a>
 ## ติดตั้ง / Install
 
 บนเซิร์ฟเวอร์ Linux ที่มีหน่วยความจำอย่างน้อย 2 GB / On a Linux server with at least 2 GB of memory:
@@ -43,6 +48,7 @@ curl -fsSL https://orbit.mawin.dev/school/install.sh | sudo sh
 
 ใช้ได้เมื่อมีรุ่นแรกใน [Releases](https://github.com/orgos-labs/schoolOS/releases) แล้ว / This works once the first version is under [Releases](https://github.com/orgos-labs/schoolOS/releases).
 
+<a name="help"></a>
 ## แจ้งปัญหา / Report a problem
 
 [เปิด Issue](https://github.com/orgos-labs/schoolOS/issues/new) ได้ทั้งปัญหาและข้อเสนอแนะ ห้ามใส่ชื่อ คะแนน หรือภาพข้อมูลจริงของนักเรียน เพราะทุกคนอ่านได้ ปัญหาความปลอดภัยให้[แจ้งแบบส่วนตัว](https://github.com/orgos-labs/schoolOS/security/advisories/new) เราไม่รับโค้ดจากภายนอก
