@@ -46,8 +46,6 @@
 curl -fsSL https://orbit.mawin.dev/school/install.sh | sudo sh
 ```
 
-ใช้ได้เมื่อมีรุ่นแรกใน [Releases](https://github.com/orgos-labs/schoolOS/releases) แล้ว / This works once the first version is under [Releases](https://github.com/orgos-labs/schoolOS/releases).
-
 <a name="help"></a>
 ## แจ้งปัญหา / Report a problem
 
